@@ -2,7 +2,9 @@
 import { ref, shallowRef, reactive, computed, onMounted, onUnmounted, watch, watchEffect, nextTick } from 'vue'
 import { initIdentity, getMyPubkey, getIdentity, getEncryptionPubkey } from './services/identity'
 import { getGeo } from './services/geo'
-import { contactSeller } from './services/proxy'
+import { contactSeller, retryPending } from './services/proxy'
+import { coarsePosition } from './coarse.js'
+import { listingPin, roughKm } from './listing.js'
 import { getReputation } from './services/reputation'
 import { createVaultProfileProvider } from '@dotrino/profile'
 import '@dotrino/profile'
@@ -94,7 +96,7 @@ function flash (key) {
   toastTimer = setTimeout(() => (toastKey.value = ''), 3000)
 }
 
-const radiusLabel = computed(() => fmtDist(radiusMeters.value))
+const radiusLabel = computed(() => `${radiusMeters.value / 1000} km`)
 
 const myPinLeft = computed(() => {
   if (!myPin.value) return ''
@@ -107,7 +109,8 @@ const myPinLeft = computed(() => {
 
 /** @param {number} m metros */
 function fmtDist (m) {
-  return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`
+  const km = roughKm(m)
+  return km === null ? t.value.list.under1km : t.value.list.aboutKm(km)
 }
 
 // ---- arranque ----
@@ -115,6 +118,8 @@ function fmtDist (m) {
 let poll
 /** @type {ReturnType<typeof setInterval> | undefined} */
 let clock
+/** @type {ReturnType<typeof setInterval> | undefined} */
+let resendTimer
 /** @type {number | null} */
 let watchId = null
 
@@ -133,11 +138,17 @@ onMounted(async () => {
   }
   startLocate()
   poll = setInterval(() => { if (pos.value && ready.value) refresh() }, 15000)
+  if (ready.value) {
+    // Lo que se le escribió a alguien que aún no aceptaba la solicitud (contact.js).
+    const resend = () => retryPending().catch((e) => console.warn('[trueque] pending messages:', e))
+    resend()
+    resendTimer = setInterval(resend, 10 * 60 * 1000)
+  }
   clock = setInterval(() => { now.value = Date.now() }, 30000)
 })
 
 onUnmounted(() => {
-  clearInterval(poll); clearInterval(clock)
+  clearInterval(poll); clearInterval(clock); clearInterval(resendTimer)
   if (watchId != null) navigator.geolocation.clearWatch(watchId)
 })
 
@@ -152,7 +163,9 @@ function startLocate () {
 function onPos (p) {
   locating.value = false
   const first = !pos.value
-  pos.value = { lat: p.coords.latitude, lng: p.coords.longitude }
+  // La ZONA (~1 km) y no el punto: lo exacto no pasa de esta línea, ni al publicar ni al
+  // preguntar qué hay cerca.
+  pos.value = coarsePosition(p.coords.latitude, p.coords.longitude)
   drawRadar()
   if (first && ready.value) refresh()
 }
@@ -212,7 +225,7 @@ async function doPublish () {
     if (form.kind === 'vendo' && form.price.trim()) payload.price = form.price.trim().slice(0, 24)
     const tags = parseTags(form.tags)
     const ttlMs = Number(form.ttlH) * 3600 * 1000
-    const res = await getGeo().publishPin({ lat: pos.value.lat, lng: pos.value.lng, payload, tags, ttlMs })
+    const res = await getGeo().publishPin(listingPin(pos.value, { payload, tags, ttlMs }))
     myPin.value = { payload, expiresAt: res.expiresAt }
     showPublish.value = false
     form.title = ''; form.price = ''; form.tags = ''
@@ -285,14 +298,8 @@ async function sendContact () {
   if (!contactTarget.value) return
   sending.value = true
   try {
-    await contactSeller(
-      contactTarget.value.publickey,
-      contactTarget.value.payload?.encPub,
-      {
-        title: contactTarget.value.payload?.title || '',
-        text: contactText.value.trim().slice(0, 280)
-      })
-    flash('sent')
+    const { publickey: pubkey, payload } = contactTarget.value
+    flash(await contactSeller({ pubkey, encPub: payload?.encPub, title: payload?.title || '' }, contactText.value.trim().slice(0, 280)))
     contactTarget.value = null
   } catch (e) {
     // Se distingue por CÓDIGO, no por el texto: el mensaje está traducido. Un anuncio
@@ -340,12 +347,15 @@ function drawRadar () {
   if (!pos.value) return
   const mLat = 111320
   const mLng = 111320 * Math.cos(pos.value.lat * Math.PI / 180)
+  // Los de mi misma zona no tienen rumbo: van en un anillo pequeño alrededor de mí, repartidos.
+  const here = pins.value.filter((p) => p.distanceMeters < 1)
   for (const p of pins.value) {
     const dx = (p.lng - pos.value.lng) * mLng
     const dy = (p.lat - pos.value.lat) * mLat
     const d = Math.min(radiusMeters.value, p.distanceMeters || Math.hypot(dx, dy))
-    const ang = Math.atan2(dx, dy) // 0 = norte
-    const rr = (d / radiusMeters.value) * R
+    const i = here.indexOf(p)
+    const ang = i < 0 ? Math.atan2(dx, dy) : (i / here.length) * Math.PI * 2 // 0 = norte
+    const rr = i < 0 ? (d / radiusMeters.value) * R : 18
     const x = cx + Math.sin(ang) * rr
     const y = cy - Math.cos(ang) * rr
     // El canvas no entiende var(--x): se lee el valor de la variable.
@@ -400,7 +410,7 @@ window.addEventListener('resize', drawRadar)
                :placeholder="t.controls.tagSearch" />
         <div class="radius">
           <span class="muted">{{ t.controls.radius }}</span>
-          <input type="range" min="300" max="10000" step="100" v-model.number="radiusMeters" />
+          <input type="range" min="1000" max="10000" step="500" v-model.number="radiusMeters" />
           <strong>{{ radiusLabel }}</strong>
         </div>
       </div>
@@ -512,7 +522,7 @@ window.addEventListener('resize', drawRadar)
 
         <div class="sheetBtns">
           <button class="btn ghost" @click="contactTarget = null">{{ t.contact.close }}</button>
-          <button class="btn primary" :disabled="sending" @click="sendContact">{{ sending ? t.contact.sending : t.contact.send }}</button>
+          <button class="btn primary" :disabled="sending || !contactText.trim()" @click="sendContact">{{ sending ? t.contact.sending : t.contact.send }}</button>
         </div>
       </div>
     </div>

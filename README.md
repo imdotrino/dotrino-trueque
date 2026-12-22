@@ -13,13 +13,15 @@ Primera app del ecosistema Dotrino sobre el pilar de **descubrimiento geo**
 ## Cómo funciona
 
 1. **Publicás** un pin firmado con tu identidad del vault (`id.dotrino.com`):
-   `{ kind, title, price? }` + tu posición. Un pin por identidad (se reemplaza,
-   sin historial), TTL ≤ 24 h.
+   `{ kind, title, price? }` + tu **zona** (celda fija de ~1 km, `src/coarse.js`),
+   nunca el punto exacto. Un pin por identidad (se reemplaza, sin historial),
+   TTL ≤ 24 h.
 2. **Descubrís** por radio con `queryRadius` (PostGIS). Vista de **radar de
    proximidad** sin tiles de terceros — nadie ve tu mapa.
-3. **Contactás** al dueño de un anuncio: el mensaje va por el **proxy**
-   (`sendByPubkey`) y cae en su messenger. El trato real ocurre ahí, no en el
-   índice geo.
+3. **Contactas** al dueño de un anuncio (`src/contact.js`): sellado, a su
+   messenger. Si ya son contactos, el mensaje entra en su chat; si no, le va una
+   solicitud y el mensaje espera hasta 24 h a que la acepte. El trato real ocurre
+   ahí, no en el índice geo.
 
 ## Piezas del ecosistema que usa
 

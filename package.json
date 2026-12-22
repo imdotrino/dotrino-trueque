@@ -7,14 +7,16 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "type-check": "vue-tsc --noEmit"
+    "type-check": "vue-tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
+    "@dotrino/compat": "0.4.0",
     "@dotrino/geo": "0.9.0",
     "@dotrino/identity": "0.143.1",
     "@dotrino/install": "0.3.3",
     "@dotrino/nav": "0.3.0",
-    "@dotrino/profile": "0.20.1",
+    "@dotrino/profile": "0.22.3",
     "@dotrino/proxy-client": "0.82.4",
     "@dotrino/reputation": "0.12.0",
     "@dotrino/store": "0.12.3",
