@@ -1,7 +1,7 @@
 {
-  "name": "Trueque — anuncios cerca tuyo",
+  "name": "Trueque — anuncios cerca de ti",
   "short_name": "Trueque",
-  "description": "Anuncios georreferenciados efímeros (vendo/regalo/busco) con descubrimiento por radio y contacto por mensajería.",
+  "description": "Anuncios que duran poco para vender, regalar o buscar cosas cerca de ti.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

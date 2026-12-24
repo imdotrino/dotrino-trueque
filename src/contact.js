@@ -15,6 +15,7 @@ import { createFriends, createRequestInbox, memoryStorage, sanitizeNickname } fr
 
 /** La app a la que va: el proxio entrega y timbra solo ahí. */
 export const MESSENGER = 'messenger'
+/** Cuánto espera un mensaje a que acepten la solicitud. */
 export const PENDING_MS = 24 * 60 * 60 * 1000
 
 /** @typedef {{ id: string, to: string, title: string, text: string, ts: number }} PendingMessage */

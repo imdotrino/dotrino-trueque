@@ -4,7 +4,7 @@ import { execSync } from 'node:child_process'
 import prerender from '@dotrino/prerender/vite'
 import pkg from './package.json' with { type: 'json' }
 
-// base relativo: la app se sirve bajo el subdominio cerca.dotrino.com
+// base relativo: la app se sirve bajo el subdominio trueque.dotrino.com
 // <meta name="commit"> con el hash del commit del build (CONVENCIONES-APPS §3).
 function commitMeta () {
   let hash = 'dev'

@@ -15,10 +15,11 @@ export function detectLang () {
   return (navigator.language || 'es').toLowerCase().startsWith('en') ? 'en' : 'es'
 }
 
+/** Todos los textos de la app, por idioma. */
 export const messages = {
   es: {
-    // Los tres tipos de anuncio (los ids 'vendo'/'regalo'/'busco' son datos, no se traducen)
-    kinds: { vendo: 'Vendo', regalo: 'Regalo', busco: 'Busco' },
+    // Los tres tipos de anuncio (los ids son datos, no se traducen: kinds.js)
+    kinds: { sell: 'Vendo', free: 'Regalo', wanted: 'Busco' },
     filterAll: 'Todos',
 
     errors: {
@@ -103,7 +104,7 @@ export const messages = {
   },
 
   en: {
-    kinds: { vendo: 'For sale', regalo: 'Free', busco: 'Wanted' },
+    kinds: { sell: 'For sale', free: 'Free', wanted: 'Wanted' },
     filterAll: 'All',
 
     errors: {

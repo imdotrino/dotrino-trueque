@@ -16,7 +16,7 @@ test('el anuncio firmado y enviado no lleva el punto exacto', async () => {
     signData: async (d) => { signed.push(d); return { signature: 's', publickey: 'PK' } },
     fetch: async (_u, o) => { sent.push(o.body); return { ok: true, status: 200, json: async () => ({ ok: true }) } }
   })
-  await geo.publishPin(listingPin(HOME, { payload: { kind: 'vendo', title: 'Bici' }, tags: ['x'], ttlMs: 1000 }))
+  await geo.publishPin(listingPin(HOME, { payload: { kind: 'sell', title: 'Bici' }, tags: ['x'], ttlMs: 1000 }))
   assert.deepEqual({ lat: signed[0].lat, lng: signed[0].lng }, coarsePosition(HOME.lat, HOME.lng))
   for (const exact of ['0.1806', '78.4678']) assert.ok(!sent[0].includes(exact), exact)
 })

@@ -5,6 +5,7 @@ import { getGeo } from './services/geo'
 import { contactSeller, retryPending } from './services/proxy'
 import { coarsePosition } from './coarse.js'
 import { listingPin, roughKm } from './listing.js'
+import { KINDS, kindOf, queryByKind } from './kinds.js'
 import { getReputation } from './services/reputation'
 import { createVaultProfileProvider } from '@dotrino/profile'
 import '@dotrino/profile'
@@ -21,22 +22,12 @@ const t = computed(() => messages[lang.value])
 /** @param {CustomEvent<{ lang?: string }>} e */
 function onLang (e) { lang.value = e.detail?.lang === 'en' ? 'en' : 'es' }
 
-// Los ids son DATOS (viajan en el pin y en el filtro del índice geo): no se
-// traducen nunca. Lo único bilingüe es la etiqueta que se muestra.
-/** @typedef {'vendo'|'regalo'|'busco'} KindId */
+/** @typedef {import('./kinds.js').KindId} KindId */
 /**
  * Un anuncio del índice geo, con lo que esta app pone en su `payload`.
  *
  * @typedef {import('@dotrino/geo').Pin & { payload: { kind?: string, title?: string, price?: string, encPub?: string } }} Listing
  */
-/** @type {{ id: KindId, color: string }[]} */
-const KINDS = [
-  { id: 'vendo', color: 'var(--vendo)' },
-  { id: 'regalo', color: 'var(--regalo)' },
-  { id: 'busco', color: 'var(--busco)' }
-]
-/** @param {unknown} id */
-const kindOf = id => KINDS.find(k => k.id === id) || KINDS[0]
 /** @param {unknown} id */
 const kindLabel = id => t.value.kinds[kindOf(id).id]
 
@@ -62,14 +53,15 @@ const netErrorKey = ref('')
 const netError = computed(() => netErrorKey.value ? t.value.errors[netErrorKey.value] : '')
 
 const radiusMeters = ref(2000)
-const filter = ref('all')      // 'all' | 'vendo' | 'regalo' | 'busco'
+/** @type {import('vue').Ref<'all' | KindId>} */
+const filter = ref('all')
 
 /** @type {import('vue').Ref<{ payload: Listing['payload'], expiresAt: number } | null>} */
 const myPin = ref(null)          // { payload, expiresAt }
 const now = ref(Date.now())
 
 const showPublish = ref(false)
-const form = reactive({ kind: 'vendo', title: '', price: '', tags: '', ttlH: 6 })
+const form = reactive({ kind: /** @type {KindId} */ ('sell'), title: '', price: '', tags: '', ttlH: 6 })
 const publishing = ref(false)
 
 /** @type {import('vue').Ref<Listing | null>} */
@@ -187,10 +179,9 @@ async function refresh () {
   try {
     /** @type {import('@dotrino/geo').QueryRadiusInput} */
     const q = { lat: pos.value.lat, lng: pos.value.lng, radiusMeters: radiusMeters.value, limit: 100 }
-    if (filter.value !== 'all') q.filter = { kind: filter.value }
     const tags = parseTags(searchTags.value)
     if (tags.length) q.tags = tags
-    const { pins: got } = await getGeo().queryRadius(q)
+    const got = await queryByKind(getGeo(), q, filter.value)
     const mine = getMyPubkey()
     pins.value = /** @type {Listing[]} */ (got)
       .filter(p => p.publickey !== mine)
@@ -222,7 +213,7 @@ async function doPublish () {
     // Es una clave PÚBLICA; no revela nada.
     try { payload.encPub = await getEncryptionPubkey() } catch { /* sin llave, el pin
       sigue siendo válido: quien quiera escribir verá que no se puede sellar */ }
-    if (form.kind === 'vendo' && form.price.trim()) payload.price = form.price.trim().slice(0, 24)
+    if (form.kind === 'sell' && form.price.trim()) payload.price = form.price.trim().slice(0, 24)
     const tags = parseTags(form.tags)
     const ttlMs = Number(form.ttlH) * 3600 * 1000
     const res = await getGeo().publishPin(listingPin(pos.value, { payload, tags, ttlMs }))
@@ -474,7 +465,7 @@ window.addEventListener('resize', drawRadar)
           <span>{{ t.publish.title }}</span>
           <input v-model="form.title" maxlength="80" :placeholder="t.publish.titlePh" />
         </label>
-        <label v-if="form.kind === 'vendo'" class="fld">
+        <label v-if="form.kind === 'sell'" class="fld">
           <span>{{ t.publish.price }}</span>
           <input v-model="form.price" maxlength="24" :placeholder="t.publish.pricePh" />
         </label>
@@ -534,18 +525,7 @@ window.addEventListener('resize', drawRadar)
 <style scoped>
 .app { min-height: 100%; display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); }
 
-.rep { display: flex; align-items: center; gap: .5rem; background: var(--panel2); border: 1px solid var(--line); border-radius: .6rem; padding: .5rem .7rem; margin: .2rem 0 .6rem; }
-.repLabel { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
-.repScore { display: flex; align-items: center; gap: .5rem; }
-.repScore strong { color: var(--accent); font-size: 1.05rem; }
-.rateRow { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin: .2rem 0 .6rem; }
-.rateStars { display: inline-flex; gap: .1rem; }
-.starBtn { font-size: 1.3rem; color: var(--line); line-height: 1; padding: 0 .05rem; }
-.starBtn.on { color: var(--vendo); }
-.starBtn.afin.on { color: var(--accent); }
-.starBtn:disabled { opacity: .6; }
 .tagSearch { width: 100%; }
-.afinScore { color: var(--accent); }
 
 /* El <dotrino-topbar> trae la barra; acá solo el tema de la app y el sticky
    (el .bar del componente no lo es). */
@@ -605,7 +585,7 @@ window.addEventListener('resize', drawRadar)
 .cardBody { flex: 1; min-width: 0; }
 .cardTitle { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cardMeta { display: flex; gap: .6rem; font-size: .85rem; margin-top: .15rem; }
-.price { color: var(--vendo); font-weight: 700; }
+.price { color: var(--sell); font-weight: 700; }
 .empty { color: var(--muted); text-align: center; padding: 1.2rem; }
 
 .badge { font-size: .68rem; font-weight: 800; color: #04140f; padding: .2rem .45rem; border-radius: .4rem; text-transform: uppercase; letter-spacing: .03em; }

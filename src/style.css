@@ -8,9 +8,9 @@
   --muted: var(--dt-text-dim);
   --accent: var(--dt-accent);
   --accent-ink: var(--dt-accent-ink);
-  --vendo: #f59e0b;
-  --regalo: #22c55e;
-  --busco: #60a5fa;
+  --sell: #f59e0b;
+  --free: #22c55e;
+  --wanted: #60a5fa;
   --danger: var(--dt-error);
 }
 
