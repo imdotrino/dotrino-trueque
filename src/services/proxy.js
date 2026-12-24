@@ -37,8 +37,14 @@ async function open () {
   /** @param {object} d */
   const sign = (d) => identity.signData(d)
   let cert = null
-  try { cert = (await identity.getVaultCert())?.cert || null } catch { /* sin bóveda enlazada no hay papel */ }
-  await client.identifyAs({ publickey, sign, cert })
+  let acta = null
+  try {
+    const paper = await identity.getVaultCert()
+    cert = paper?.cert || null
+    // El acta va solo si trae la credencial de ruta: con ella el pilar manda la ruta, no el acta.
+    acta = paper?.acta?.route ? paper.acta : null
+  } catch { /* sin bóveda enlazada no hay papel */ }
+  await client.identifyAs({ publickey, sign, cert, acta })
   await client.announceEncPub({ publickey, encPub, sign })
   return createSellerContact({ identity, client, version: MINE, pending: pendingBox })
 }
