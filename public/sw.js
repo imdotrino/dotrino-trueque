@@ -1,6 +1,6 @@
 // Service worker de Trueque — patrón estándar del ecosistema.
 // Subir N en CACHE cada vez que cambian los assets cacheados.
-const CACHE = 'trueque-v2'
+const CACHE = 'trueque-v3'
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png']
 
 self.addEventListener('install', e => {

@@ -21,6 +21,8 @@ export default defineConfig({
   base: './',
   // La versión que la app anuncia a la otra punta (§14, src/services/proxy.js).
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // Los navegadores que cubría Vite 5 por defecto; Vite 7 deja fuera los de antes de 2022.
+  build: { target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'] },
   // Los `dotrino-*` son Web Components (custom elements), no componentes Vue.
   plugins: [
     // El HTML llega con contenido para quien lo lee sin ejecutar JavaScript.

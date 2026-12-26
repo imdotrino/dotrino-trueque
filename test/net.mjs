@@ -1,5 +1,9 @@
 // La red de mentira de las pruebas del contacto: identidades y sellado DE VERDAD (los pilares), y en
 // medio solo un buzón. Lo que llega a la otra punta es el sobre pasado por JSON, como por el cable.
+
+// Las pruebas no hablan con la identidad de la máquina.
+process.env.DOTRINO_IDENTITY_SOCKET = '/nonexistent'
+
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

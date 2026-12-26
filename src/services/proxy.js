@@ -17,7 +17,7 @@ import { createSellerContact, MESSENGER } from '../contact.js'
 /** Lo que Trueque dice de sí (§14). El protocolo es el de los mensajes del messenger. */
 const MINE = declare({ product: 'trueque', version: __APP_VERSION__, protocol: 2 })
 
-/** @type {Promise<ReturnType<typeof createSellerContact>> | null} */
+/** @type {Promise<import('../contact.js').SellerContact> | null} */
 let opening = null
 
 async function open () {
@@ -58,7 +58,11 @@ const contact = () => (opening ||= open().catch((e) => { opening = null; throw e
  */
 export const contactSeller = async (seller, text) => (await contact()).send(seller, text)
 
-/** Reenvía lo que espera a que acepten. Sin nada pendiente, ni se conecta. */
+/**
+ * Reenvía lo que espera a que acepten. Sin nada pendiente, ni se conecta.
+ *
+ * @returns {Promise<void>}
+ */
 export async function retryPending () {
   if ((await pendingBox.list()).length) await (await contact()).retry()
 }

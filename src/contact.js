@@ -21,6 +21,11 @@ export const PENDING_MS = 24 * 60 * 60 * 1000
 /** @typedef {{ id: string, to: string, title: string, text: string, ts: number }} PendingMessage */
 /** @typedef {{ list (): Promise<PendingMessage[]>, add (m: PendingMessage): Promise<unknown>, remove (id: string): Promise<unknown> }} PendingBox */
 /** @typedef {{ pubkey: string, encPub?: string, title: string }} Seller */
+/**
+ * @typedef {object} SellerContact
+ * @property {(seller: Seller, text: string) => Promise<'sent' | 'requested'>} send
+ * @property {() => Promise<void>} retry  reenvía lo que espera a que acepten la solicitud
+ */
 
 /**
  * @param {object} o
@@ -29,6 +34,7 @@ export const PENDING_MS = 24 * 60 * 60 * 1000
  * @param {unknown} o.version   lo que esta app anuncia de sí (§14)
  * @param {PendingBox} o.pending
  * @param {() => number} [o.now]
+ * @returns {SellerContact}
  */
 export function createSellerContact ({ identity, client, version, pending, now = Date.now }) {
   // La llave de cifrado del vendedor viene FIRMADA en su pin: se usa esa mientras no se
