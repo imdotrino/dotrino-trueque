@@ -11,6 +11,14 @@ import { coarsePosition } from './coarse.js'
 export const listingPin = (pos, { payload, tags, ttlMs }) => ({ ...coarsePosition(pos.lat, pos.lng), payload, tags, ttlMs })
 
 /**
+ * Etiquetas escritas a mano → lista: separadas por espacios o comas, sin vacías. El `#` inicial se
+ * quita: el índice descarta sin avisar una etiqueta que lo lleve.
+ * @param {string} str
+ * @returns {string[]}
+ */
+export const parseTags = (str) => str.split(/[\s,]+/).map(s => s.replace(/^#+/, '')).filter(Boolean)
+
+/**
  * La distancia entre dos zonas, en km enteros: `null` es «a menos de 1 km». Con zonas de 1 km,
  * un decimal o los metros serían una precisión que no hay.
  * @param {number} meters

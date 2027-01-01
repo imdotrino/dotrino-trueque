@@ -1,7 +1,13 @@
 // Al abrir la app hay que reconocer mi anuncio activo a partir de lo que devuelve el índice.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mineAndOthers } from '../src/listing.js'
+import { mineAndOthers, parseTags } from '../src/listing.js'
+import { normalizeTags } from '@dotrino/geo'
+
+test('una etiqueta escrita con # no se pierde', () => {
+  assert.deepEqual(normalizeTags(parseTags('#bici, #Usado  comida')), ['bici', 'usado', 'comida'])
+  assert.deepEqual(parseTags(' # , '), [])
+})
 
 const now = 1_000_000
 const own = { publickey: 'me', payload: { kind: 'sell', title: 'Bici inventada' }, expiresAt: now + 60000 }

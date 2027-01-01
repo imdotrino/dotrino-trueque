@@ -4,8 +4,9 @@ import { initIdentity, getMyPubkey, getIdentity, getEncryptionPubkey } from './s
 import { getGeo } from './services/geo'
 import { contactSeller, retryPending } from './services/proxy'
 import { coarsePosition } from './coarse.js'
-import { listingPin, roughKm, mineAndOthers } from './listing.js'
+import { listingPin, roughKm, mineAndOthers, parseTags } from './listing.js'
 import { KINDS, kindOf, queryByKind } from './kinds.js'
+import { latestOnly } from './freshness.js'
 import { getReputation } from './services/reputation'
 import { createVaultProfileProvider } from '@dotrino/profile'
 import '@dotrino/profile'
@@ -157,12 +158,16 @@ function startLocate () {
 /** @param {GeolocationPosition} p */
 function onPos (p) {
   locating.value = false
+  geoErrorKey.value = '' // un fallo anterior (la primera lectura tardó) ya no es cierto
   const first = !pos.value
   // La ZONA (~1 km) y no el punto: lo exacto no pasa de esta línea, ni al publicar ni al
   // preguntar qué hay cerca.
+  const before = pos.value
   pos.value = coarsePosition(p.coords.latitude, p.coords.longitude)
+  const moved = !first && (pos.value.lat !== before?.lat || pos.value.lng !== before?.lng)
+  if (moved) queries.invalidate()
   drawRadar()
-  if (first && ready.value) refresh()
+  if ((first || moved) && ready.value) refresh()
 }
 /** @param {GeolocationPositionError} e */
 function onGeoErr (e) {
@@ -171,12 +176,13 @@ function onGeoErr (e) {
 }
 
 // ---- consultar ----
-// Etiquetas escritas a mano → lista: separadas por espacios o comas, sin vacías.
-/** @param {string} str */
-const parseTags = (str) => str.split(/[\s,]+/).map(s => s.trim()).filter(Boolean)
+// Una respuesta que llega tarde devolvería el anuncio ya retirado, o los de otro filtro: no vale si
+// ya se aplicó una más nueva, ni si cambió lo que se pregunta (`invalidate`).
+const queries = latestOnly()
 
 async function refresh () {
   if (!pos.value || !ready.value) return
+  const query = queries.start()
   loading.value = true
   netErrorKey.value = ''
   try {
@@ -185,23 +191,24 @@ async function refresh () {
     const tags = parseTags(searchTags.value)
     if (tags.length) q.tags = tags
     const got = /** @type {Listing[]} */ (await queryByKind(getGeo(), q, filter.value))
+    if (!queries.accept(query)) return
     const split = mineAndOthers(got, getMyPubkey(), now.value)
     if (split.mine) myPin.value = split.mine
     else if (myPin.value && myPin.value.expiresAt <= now.value) myPin.value = null
     pins.value = split.others.sort((a, b) => a.distanceMeters - b.distanceMeters)
     await nextTick(); drawRadar()
   } catch (e) {
-    netErrorKey.value = 'loadPins'
+    if (queries.accept(query)) netErrorKey.value = 'loadPins'
     console.warn(e)
   } finally {
-    loading.value = false
+    if (queries.accept(query)) loading.value = false
   }
 }
 const searchTags = ref('')   // búsqueda por etiquetas (overlap)
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let tagDebounce
-watch([radiusMeters, filter], () => { if (pos.value && ready.value) refresh() })
-watch(searchTags, () => { clearTimeout(tagDebounce); tagDebounce = setTimeout(() => { if (pos.value && ready.value) refresh() }, 400) })
+watch([radiusMeters, filter], () => { queries.invalidate(); if (pos.value && ready.value) refresh() })
+watch(searchTags, () => { queries.invalidate(); clearTimeout(tagDebounce); tagDebounce = setTimeout(() => { if (pos.value && ready.value) refresh() }, 400) })
 
 // ---- publicar ----
 async function doPublish () {
@@ -235,6 +242,7 @@ async function doPublish () {
 async function removeMine () {
   try {
     await getGeo().removePin()
+    queries.invalidate()
     myPin.value = null
     flash('removed')
     refresh()
