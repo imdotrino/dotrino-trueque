@@ -17,3 +17,20 @@ export const listingPin = (pos, { payload, tags, ttlMs }) => ({ ...coarsePositio
  * @returns {number | null}
  */
 export const roughKm = (meters) => meters < 1000 ? null : Math.round(meters / 1000)
+
+/**
+ * Separa los pines que devolvió el índice: mi anuncio activo (si sigue publicado y no venció)
+ * y los de los demás. El retirado no vuelve en la respuesta; el vencido se descarta igual.
+ * @template {{ publickey: string, payload: unknown, expiresAt: number }} P
+ * @param {P[]} pins
+ * @param {string | null} mine
+ * @param {number} [now]
+ * @returns {{ mine: { payload: P['payload'], expiresAt: number } | null, others: P[] }}
+ */
+export const mineAndOthers = (pins, mine, now = Date.now()) => {
+  const own = mine ? pins.find(p => p.publickey === mine) : null
+  return {
+    mine: own && own.expiresAt > now ? { payload: own.payload, expiresAt: own.expiresAt } : null,
+    others: pins.filter(p => p.publickey !== mine)
+  }
+}

@@ -14,7 +14,8 @@ App: <https://trueque.dotrino.com/> · Cómo se usa:
 1. **Publicas** un pin firmado con tu identidad (`id.dotrino.com`):
    `{ kind, title, price?, encPub }`, etiquetas y tu **zona** (celda fija de ~1 km,
    `src/coarse.js`). Un pin por identidad: el nuevo reemplaza al anterior, sin
-   historial. Dura 1, 6 o 24 h y se puede retirar antes.
+   historial. Dura 1, 6 o 24 h y se puede retirar antes. Al volver a abrir la
+   app, tu anuncio activo se reconoce y sigue disponible para retirarlo.
    - `kind` es `sell`, `free` o `wanted` (`src/kinds.js`). Hasta el 2027-01-15 se
      leen también los ids anteriores (`vendo`, `regalo`, `busco`).
    - `encPub` es tu llave pública de cifrado: con ella te escriben en privado.

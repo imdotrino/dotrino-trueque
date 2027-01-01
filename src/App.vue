@@ -4,7 +4,7 @@ import { initIdentity, getMyPubkey, getIdentity, getEncryptionPubkey } from './s
 import { getGeo } from './services/geo'
 import { contactSeller, retryPending } from './services/proxy'
 import { coarsePosition } from './coarse.js'
-import { listingPin, roughKm } from './listing.js'
+import { listingPin, roughKm, mineAndOthers } from './listing.js'
 import { KINDS, kindOf, queryByKind } from './kinds.js'
 import { getReputation } from './services/reputation'
 import { createVaultProfileProvider } from '@dotrino/profile'
@@ -136,7 +136,10 @@ onMounted(async () => {
     resend()
     resendTimer = setInterval(resend, 10 * 60 * 1000)
   }
-  clock = setInterval(() => { now.value = Date.now() }, 30000)
+  clock = setInterval(() => {
+    now.value = Date.now()
+    if (myPin.value && myPin.value.expiresAt <= now.value) myPin.value = null
+  }, 30000)
 })
 
 onUnmounted(() => {
@@ -181,11 +184,11 @@ async function refresh () {
     const q = { lat: pos.value.lat, lng: pos.value.lng, radiusMeters: radiusMeters.value, limit: 100 }
     const tags = parseTags(searchTags.value)
     if (tags.length) q.tags = tags
-    const got = await queryByKind(getGeo(), q, filter.value)
-    const mine = getMyPubkey()
-    pins.value = /** @type {Listing[]} */ (got)
-      .filter(p => p.publickey !== mine)
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
+    const got = /** @type {Listing[]} */ (await queryByKind(getGeo(), q, filter.value))
+    const split = mineAndOthers(got, getMyPubkey(), now.value)
+    if (split.mine) myPin.value = split.mine
+    else if (myPin.value && myPin.value.expiresAt <= now.value) myPin.value = null
+    pins.value = split.others.sort((a, b) => a.distanceMeters - b.distanceMeters)
     await nextTick(); drawRadar()
   } catch (e) {
     netErrorKey.value = 'loadPins'
