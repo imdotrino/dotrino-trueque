@@ -145,13 +145,19 @@ onMounted(async () => {
 
 onUnmounted(() => {
   clearInterval(poll); clearInterval(clock); clearInterval(resendTimer)
-  if (watchId != null) navigator.geolocation.clearWatch(watchId)
+  stopWatching()
 })
+
+function stopWatching () {
+  if (watchId != null) navigator.geolocation.clearWatch(watchId)
+  watchId = null
+}
 
 function startLocate () {
   if (!('geolocation' in navigator)) { geoErrorKey.value = 'noGeo'; return }
   locating.value = true
   geoErrorKey.value = ''
+  stopWatching()
   navigator.geolocation.getCurrentPosition(onPos, onGeoErr, { enableHighAccuracy: true, timeout: 12000 })
   watchId = navigator.geolocation.watchPosition(onPos, onGeoErr, { enableHighAccuracy: true, maximumAge: 10000 })
 }
@@ -172,7 +178,23 @@ function onPos (p) {
 /** @param {GeolocationPositionError} e */
 function onGeoErr (e) {
   locating.value = false
+  if (e.code === 1) forgetPosition()
+  else if (pos.value) return // a slower reading timed out, but we already have a position
   geoErrorKey.value = e.code === 1 ? 'geoDenied' : 'geoFail'
+}
+/** Permission withdrawn: nothing derived from the position stays, and nothing else is asked. */
+function forgetPosition () {
+  stopWatching()
+  queries.invalidate()
+  pos.value = null
+  loading.value = false
+  netErrorKey.value = ''
+  dropListings()
+}
+/** The ads on screen no longer answer what is being asked: they must not stay contactable. */
+function dropListings () {
+  pins.value = []
+  drawRadar()
 }
 
 // ---- consultar ----
@@ -207,8 +229,9 @@ async function refresh () {
 const searchTags = ref('')   // búsqueda por etiquetas (overlap)
 /** @type {ReturnType<typeof setTimeout> | undefined} */
 let tagDebounce
-watch([radiusMeters, filter], () => { queries.invalidate(); if (pos.value && ready.value) refresh() })
-watch(searchTags, () => { queries.invalidate(); clearTimeout(tagDebounce); tagDebounce = setTimeout(() => { if (pos.value && ready.value) refresh() }, 400) })
+watch(filter, dropListings)
+watch([radiusMeters, filter],() => { queries.invalidate(); if (pos.value && ready.value) refresh() })
+watch(searchTags, () => { queries.invalidate(); dropListings(); loading.value = !!pos.value && ready.value; clearTimeout(tagDebounce); tagDebounce = setTimeout(() => { if (pos.value && ready.value) refresh() }, 400) })
 
 // ---- publicar ----
 async function doPublish () {
@@ -452,7 +475,7 @@ window.addEventListener('resize', drawRadar)
           </div>
           <button class="btn primary small" @click="openContact(p)">{{ t.list.contact }}</button>
         </li>
-        <li v-if="!pins.length && pos && !loading" class="empty">
+        <li v-if="!pins.length && pos && !loading && !netError" class="empty">
           {{ t.list.empty(radiusLabel) }}
         </li>
       </ul>
